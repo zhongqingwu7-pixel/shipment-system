@@ -1,0 +1,284 @@
+{% extends 'base.html' %}
+{% block title %}产品管理 - 发货管理系统{% endblock %}
+{% block page_title %}产品管理{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-md-8">
+        <form class="d-flex" method="GET" action="{{ url_for('products') }}">
+            <div class="input-group">
+                <input type="text" class="form-control" name="keyword" placeholder="搜索产品编码/名称/备注..." value="{{ keyword }}">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> 搜索</button>
+                {% if keyword %}
+                <a href="{{ url_for('products') }}" class="btn btn-outline-secondary">清除</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+    <div class="col-md-4 text-end">
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addModal">
+            <i class="bi bi-plus-lg"></i> 新增产品
+        </button>
+        <button class="btn btn-info text-white" onclick="document.getElementById('importFile').click()">
+            <i class="bi bi-upload"></i> 批量导入
+        </button>
+        <input type="file" id="importFile" accept=".xlsx,.xls" class="d-none" onchange="importExcel(this)">
+        <a href="{{ url_for('product_template') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-download"></i> 模板
+        </a>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" id="productTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>产品编码</th>
+                        <th>产品名称</th>
+                        <th>规格</th>
+                        <th>单位</th>
+                        <th>单价</th>
+                        <th>库存备注</th>
+                        <th>创建时间</th>
+                        <th style="width:120px">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in products %}
+                    <tr>
+                        <td>{{ p.id }}</td>
+                        <td><span class="badge bg-secondary">{{ p.code }}</span></td>
+                        <td><strong>{{ p.name }}</strong></td>
+                        <td>{{ p.spec or '-' }}</td>
+                        <td>{{ p.unit }}</td>
+                        <td>{{ p.price|money }}</td>
+                        <td class="text-truncate" style="max-width:150px">{{ p.remark or '-' }}</td>
+                        <td>{{ p.created_at[:10] }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning" onclick="editProduct({{ p.id }})" title="编辑">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteProduct({{ p.id }}, '{{ p.name }}')" title="删除">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox display-4 d-block mb-2"></i>
+                            暂无产品数据，请先<a href="#" onclick="document.getElementById('importFile').click()">导入</a>或手动<a href="#" data-bs-toggle="modal" data-bs-target="#addModal">新增</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if products %}
+    <div class="card-footer text-muted small">
+        共 {{ products|length }} 条记录
+    </div>
+    {% endif %}
+</div>
+
+{% macro product_form(action, product=None, pfx='') %}
+<div class="mb-2">
+    <label class="form-label">产品编码 <span class="text-danger">*</span></label>
+    <div class="input-group">
+        <select class="form-select flex-shrink-1" style="max-width:110px" id="{{ pfx }}pickCode" onchange="document.getElementById('{{ pfx }}code').value=this.value;this.selectedIndex=0">
+            <option value="">常用</option>
+        </select>
+        <input type="text" class="form-control" name="code" id="{{ pfx }}code" value="{{ product.code if product else '' }}" required>
+    </div>
+</div>
+<div class="mb-2">
+    <label class="form-label">产品名称 <span class="text-danger">*</span></label>
+    <div class="input-group">
+        <select class="form-select flex-shrink-1" style="max-width:110px" id="{{ pfx }}pickName" onchange="document.getElementById('{{ pfx }}name').value=this.value;this.selectedIndex=0">
+            <option value="">常用</option>
+        </select>
+        <input type="text" class="form-control" name="name" id="{{ pfx }}name" value="{{ product.name if product else '' }}" required>
+    </div>
+</div>
+<div class="mb-2">
+    <label class="form-label">规格</label>
+    <div class="input-group">
+        <select class="form-select flex-shrink-1" style="max-width:110px" id="{{ pfx }}pickSpec" onchange="document.getElementById('{{ pfx }}spec').value=this.value;this.selectedIndex=0">
+            <option value="">常用</option>
+        </select>
+        <input type="text" class="form-control" name="spec" id="{{ pfx }}spec" value="{{ product.spec if product else '' }}" placeholder="如500ml/瓶">
+    </div>
+</div>
+<div class="row mb-2">
+    <div class="col-6">
+        <label class="form-label">单位</label>
+        <div class="input-group">
+            <select class="form-select flex-shrink-1" style="max-width:80px" id="{{ pfx }}pickUnit" onchange="document.getElementById('{{ pfx }}unit').value=this.value;this.selectedIndex=0">
+                <option value="">常用</option>
+            </select>
+            <input type="text" class="form-control" name="unit" id="{{ pfx }}unit" value="{{ product.unit if product else '个' }}">
+        </div>
+    </div>
+    <div class="col-6">
+        <label class="form-label">单价 (元)</label>
+        <input type="number" step="0.01" min="0" class="form-control" name="price" value="{{ product.price if product else '0' }}">
+    </div>
+</div>
+<div class="mb-2">
+    <label class="form-label">库存备注</label>
+    <div class="input-group">
+        <select class="form-select flex-shrink-1" style="max-width:110px" id="{{ pfx }}pickRemark" onchange="document.getElementById('{{ pfx }}remark').value=this.value;this.selectedIndex=0">
+            <option value="">常用</option>
+        </select>
+        <input type="text" class="form-control" name="remark" id="{{ pfx }}remark" value="{{ product.remark if product else '' }}">
+    </div>
+</div>
+{% endmacro %}
+
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="addForm" onsubmit="return submitProduct(event, '{{ url_for('product_add') }}')">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-plus-circle"></i> 新增产品</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {{ product_form(action='add', pfx='a') }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> 保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="editForm" onsubmit="return submitProduct(event, '', true)">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-pencil-square"></i> 编辑产品</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {{ product_form(action='edit', pfx='e') }}
+                    <input type="hidden" name="pid" id="editPid">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> 更新</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadProductPicks() {
+    fetch('/api/products/distinct').then(r => r.json()).then(data => {
+        const map = { 'code': 'code', 'name': 'name', 'spec': 'spec', 'unit': 'unit', 'remark': 'remark' };
+        ['a', 'e'].forEach(pfx => {
+            Object.keys(map).forEach(field => {
+                const sel = document.getElementById(pfx + 'pick' + field.charAt(0).toUpperCase() + field.slice(1));
+                if (!sel) return;
+                (data[map[field]] || []).forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v;
+                    opt.textContent = v;
+                    sel.appendChild(opt);
+                });
+            });
+        });
+    }).catch(() => {});
+}
+document.addEventListener('DOMContentLoaded', loadProductPicks);
+
+function importExcel(input) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+
+    showToast('info', '正在导入Excel，请稍候...');
+    fetch('{{ url_for("product_import") }}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showToast('success', data.message);
+            if (data.errors && data.errors.length) {
+                let errHtml = '<ul class="mb-0">';
+                data.errors.forEach(e => { errHtml += `<li>${e}</li>`; });
+                errHtml += '</ul>';
+                showToast('warning', errHtml);
+            }
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast('danger', data.message);
+        }
+    })
+    .catch(e => showToast('danger', '导入失败: ' + e.message));
+    input.value = '';
+}
+
+function submitProduct(event, url, isEdit = false) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const actionUrl = isEdit ? `/products/edit/${document.getElementById('editPid').value}` : url;
+
+    fetch(actionUrl, { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showToast('success', data.message);
+            setTimeout(() => location.reload(), 500);
+        } else {
+            showToast('danger', data.message);
+        }
+    })
+    .catch(e => showToast('danger', '操作失败: ' + e.message));
+    return false;
+}
+
+function editProduct(id) {
+    const row = [...document.querySelectorAll('#productTable tbody tr')].find(r => r.cells[0].textContent.trim() == id);
+    if (!row) return;
+    const cells = row.cells;
+    document.getElementById('e_code').value = cells[1].textContent.trim();
+    document.getElementById('e_name').value = cells[2].textContent.trim();
+    document.getElementById('e_spec').value = cells[3].textContent.trim() === '-' ? '' : cells[3].textContent.trim();
+    document.getElementById('e_unit').value = cells[4].textContent.trim();
+    document.querySelector('#editModal input[name="price"]').value = cells[5].textContent.replace(/[¥,]/g, '').trim();
+    document.getElementById('e_remark').value = cells[6].textContent.trim() === '-' ? '' : cells[6].textContent.trim();
+    document.getElementById('editPid').value = id;
+    new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+
+function deleteProduct(id, name) {
+    if (!confirm(`确定要删除产品 "${name}" 吗？此操作不可撤销。`)) return;
+    fetch(`/products/delete/${id}`, { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showToast('success', data.message);
+            setTimeout(() => location.reload(), 500);
+        } else {
+            showToast('danger', data.message);
+        }
+    })
+    .catch(e => showToast('danger', '删除失败: ' + e.message));
+}
+</script>
+{% endblock %}

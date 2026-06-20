@@ -1,0 +1,338 @@
+{% extends 'base.html' %}
+{% block title %}企业档案 - 发货管理系统{% endblock %}
+{% block page_title %}企业档案{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-md-8">
+        <form class="d-flex" method="GET" action="{{ url_for('companies') }}">
+            <div class="input-group">
+                <select name="type" class="form-select" style="max-width:130px">
+                    <option value="">全部类型</option>
+                    <option value="supplier" {% if type_filter == 'supplier' %}selected{% endif %}>发货方(供应商)</option>
+                    <option value="customer" {% if type_filter == 'customer' %}selected{% endif %}>收货方(客户)</option>
+                </select>
+                <input type="text" class="form-control" name="keyword" placeholder="搜索企业名称/联系人/电话..." value="{{ keyword }}">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> 搜索</button>
+                {% if keyword or type_filter %}
+                <a href="{{ url_for('companies') }}" class="btn btn-outline-secondary">清除</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+    <div class="col-md-4 text-end">
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addModal">
+            <i class="bi bi-plus-lg"></i> 新增企业
+        </button>
+        <button class="btn btn-info text-white" data-bs-toggle="modal" data-bs-target="#ocrModal">
+            <i class="bi bi-camera"></i> OCR识别
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" id="companyTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>类型</th>
+                        <th>企业全称</th>
+                        <th>地址</th>
+                        <th>联系人</th>
+                        <th>联系电话</th>
+                        <th>税号</th>
+                        <th>开户行</th>
+                        <th style="width:120px">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in companies %}
+                    <tr>
+                        <td>{{ c.id }}</td>
+                        <td>
+                            {% if c.type == 'supplier' %}
+                            <span class="badge bg-primary">发货方</span>
+                            {% else %}
+                            <span class="badge bg-success">收货方</span>
+                            {% endif %}
+                        </td>
+                        <td><strong>{{ c.name }}</strong></td>
+                        <td class="text-truncate" style="max-width:150px">{{ c.address or '-' }}</td>
+                        <td>{{ c.contact or '-' }}</td>
+                        <td>{{ c.phone or '-' }}</td>
+                        <td>{{ c.tax_id or '-' }}</td>
+                        <td class="text-truncate" style="max-width:120px">{{ c.bank_account or '-' }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning" onclick="editCompany({{ c.id }})" title="编辑">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteCompany({{ c.id }}, '{{ c.name }}')" title="删除">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-building display-4 d-block mb-2"></i>
+                            暂无企业数据，请先<a href="#" data-bs-toggle="modal" data-bs-target="#addModal">新增</a>或使用<a href="#" data-bs-toggle="modal" data-bs-target="#ocrModal">OCR识别</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if companies %}
+    <div class="card-footer text-muted small">
+        共 {{ companies|length }} 条记录
+    </div>
+    {% endif %}
+</div>
+
+{% macro company_form(prefix='', company=None) %}
+<div class="row mb-2">
+    <div class="col-6">
+        <label class="form-label">企业类型 <span class="text-danger">*</span></label>
+        <select class="form-select" name="{{ prefix }}type">
+            <option value="supplier" {% if company and company.type == 'supplier' %}selected{% endif %}>发货方(供应商)</option>
+            <option value="customer" {% if company and company.type == 'customer' %}selected{% endif %}>收货方(客户)</option>
+        </select>
+    </div>
+    <div class="col-6">
+        <label class="form-label">企业全称 <span class="text-danger">*</span></label>
+        <input type="text" class="form-control" name="{{ prefix }}name" list="{{ prefix }}dlName" value="{{ company.name if company else '' }}" required autocomplete="off">
+        <datalist id="{{ prefix }}dlName"></datalist>
+    </div>
+</div>
+<div class="mb-2">
+    <label class="form-label">详细地址</label>
+    <input type="text" class="form-control" name="{{ prefix }}address" list="{{ prefix }}dlAddress" value="{{ company.address if company else '' }}" autocomplete="off">
+    <datalist id="{{ prefix }}dlAddress"></datalist>
+</div>
+<div class="row mb-2">
+    <div class="col-4">
+        <label class="form-label">对接人</label>
+        <input type="text" class="form-control" name="{{ prefix }}contact" list="{{ prefix }}dlContact" value="{{ company.contact if company else '' }}" autocomplete="off">
+        <datalist id="{{ prefix }}dlContact"></datalist>
+    </div>
+    <div class="col-4">
+        <label class="form-label">联系电话</label>
+        <input type="text" class="form-control" name="{{ prefix }}phone" list="{{ prefix }}dlPhone" value="{{ company.phone if company else '' }}" autocomplete="off">
+        <datalist id="{{ prefix }}dlPhone"></datalist>
+    </div>
+    <div class="col-4">
+        <label class="form-label">税号</label>
+        <input type="text" class="form-control" name="{{ prefix }}tax_id" list="{{ prefix }}dlTaxId" value="{{ company.tax_id if company else '' }}" autocomplete="off">
+        <datalist id="{{ prefix }}dlTaxId"></datalist>
+    </div>
+</div>
+<div class="mb-2">
+    <label class="form-label">开户行</label>
+    <input type="text" class="form-control" name="{{ prefix }}bank_account" list="{{ prefix }}dlBank" value="{{ company.bank_account if company else '' }}" autocomplete="off">
+    <datalist id="{{ prefix }}dlBank"></datalist>
+</div>
+{% endmacro %}
+
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="addForm">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-plus-circle"></i> 新增企业</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {{ company_form() }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> 保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="editForm">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-pencil-square"></i> 编辑企业</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {{ company_form() }}
+                    <input type="hidden" name="cid" id="editCid">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> 更新</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="ocrModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-camera"></i> OCR识别企业信息</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 上传名片或营业执照照片，系统自动识别填充下方表单。支持格式: JPG/PNG/BMP
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">选择图片</label>
+                    <input type="file" id="ocrFile" accept="image/*" class="form-control" onchange="doOCR(this)">
+                    <div id="ocrProgress" class="mt-2 d-none">
+                        <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+                        <span class="ms-2">正在识别中，请稍候...</span>
+                    </div>
+                </div>
+                <form id="ocrForm">
+                    {{ company_form(prefix='ocr_') }}
+                </form>
+                <div class="mt-2">
+                    <button class="btn btn-primary" onclick="saveOcrResult()"><i class="bi bi-check-lg"></i> 保存企业信息</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadCompanyDatalists() {
+    fetch('/api/companies/distinct').then(r => r.json()).then(data => {
+        const prefixMap = { 'dlName': 'name', 'dlAddress': 'address', 'dlContact': 'contact', 'dlPhone': 'phone', 'dlTaxId': 'tax_id', 'dlBank': 'bank_account' };
+        ['', 'ocr_'].forEach(prefix => {
+            Object.keys(prefixMap).forEach(dlId => {
+                const el = document.getElementById(prefix + dlId);
+                if (!el) return;
+                (data[prefixMap[dlId]] || []).forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v;
+                    el.appendChild(opt);
+                });
+            });
+        });
+    }).catch(() => {});
+}
+document.addEventListener('DOMContentLoaded', loadCompanyDatalists);
+
+document.getElementById('addForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    fetch('{{ url_for("company_add") }}', { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) { showToast('success', d.message); setTimeout(() => location.reload(), 500); }
+        else { showToast('danger', d.message); }
+    });
+});
+
+function editCompany(id) {
+    fetch('/companies/detail/' + id)
+    .then(r => r.json())
+    .then(data => {
+        if (data.id) {
+            const f = document.getElementById('editForm');
+            f.querySelector('[name="type"]').value = data.type;
+            f.querySelector('[name="name"]').value = data.name;
+            f.querySelector('[name="address"]').value = data.address || '';
+            f.querySelector('[name="contact"]').value = data.contact || '';
+            f.querySelector('[name="phone"]').value = data.phone || '';
+            f.querySelector('[name="tax_id"]').value = data.tax_id || '';
+            f.querySelector('[name="bank_account"]').value = data.bank_account || '';
+            document.getElementById('editCid').value = id;
+            new bootstrap.Modal(document.getElementById('editModal')).show();
+        }
+    });
+}
+
+document.getElementById('editForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const cid = document.getElementById('editCid').value;
+    const formData = new FormData(this);
+    fetch('/companies/edit/' + cid, { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) { showToast('success', d.message); setTimeout(() => location.reload(), 500); }
+        else { showToast('danger', d.message); }
+    });
+});
+
+function deleteCompany(id, name) {
+    if (!confirm(`确定要删除企业 "${name}" 吗？`)) return;
+    fetch('/companies/delete/' + id, { method: 'POST' })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) { showToast('success', d.message); setTimeout(() => location.reload(), 500); }
+        else { showToast('danger', d.message); }
+    });
+}
+
+function doOCR(input) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const progress = document.getElementById('ocrProgress');
+    progress.classList.remove('d-none');
+
+    fetch('{{ url_for("company_ocr") }}', { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(data => {
+        progress.classList.add('d-none');
+        if (data.success && data.data) {
+            const f = document.getElementById('ocrForm');
+            f.querySelector('[name="ocr_name"]').value = data.data.name || '';
+            f.querySelector('[name="ocr_address"]').value = data.data.address || '';
+            f.querySelector('[name="ocr_contact"]').value = data.data.contact || '';
+            f.querySelector('[name="ocr_phone"]').value = data.data.phone || '';
+            f.querySelector('[name="ocr_tax_id"]').value = data.data.tax_id || '';
+            f.querySelector('[name="ocr_bank_account"]').value = data.data.bank_account || '';
+            showToast('success', data.message);
+        } else {
+            showToast('danger', data.message || '识别失败，请重试');
+        }
+    })
+    .catch(e => {
+        progress.classList.add('d-none');
+        showToast('danger', 'OCR请求失败: ' + e.message);
+    });
+}
+
+function saveOcrResult() {
+    const f = document.getElementById('ocrForm');
+    const formData = new FormData();
+    formData.append('type', f.querySelector('[name="ocr_type"]').value);
+    formData.append('name', f.querySelector('[name="ocr_name"]').value);
+    formData.append('address', f.querySelector('[name="ocr_address"]').value);
+    formData.append('contact', f.querySelector('[name="ocr_contact"]').value);
+    formData.append('phone', f.querySelector('[name="ocr_phone"]').value);
+    formData.append('tax_id', f.querySelector('[name="ocr_tax_id"]').value);
+    formData.append('bank_account', f.querySelector('[name="ocr_bank_account"]').value);
+
+    fetch('{{ url_for("company_add") }}', { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            showToast('success', d.message);
+            setTimeout(() => location.reload(), 500);
+        } else {
+            showToast('danger', d.message);
+        }
+    });
+}
+</script>
+{% endblock %}

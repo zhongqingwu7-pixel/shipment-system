@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}首页 - 发货管理系统{% endblock %}
+{% block page_title %}首页{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#eff6ff;color:#2563eb">
+                <i class="bi bi-box-seam"></i>
+            </div>
+            <div>
+                <div class="stat-number">{{ product_count }}</div>
+                <div class="stat-label">产品总数</div>
+            </div>
+            <a href="{{ url_for('products') }}" class="stretched-link"></a>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#ecfdf5;color:#059669">
+                <i class="bi bi-buildings"></i>
+            </div>
+            <div>
+                <div class="stat-number">{{ company_count }}</div>
+                <div class="stat-label">企业档案数</div>
+            </div>
+            <a href="{{ url_for('companies') }}" class="stretched-link"></a>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#fef3c7;color:#d97706">
+                <i class="bi bi-file-earmark-text"></i>
+            </div>
+            <div>
+                <div class="stat-number">{{ order_count }}</div>
+                <div class="stat-label">发货单数</div>
+            </div>
+            <a href="{{ url_for('orders') }}" class="stretched-link"></a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history me-2"></i>最近发货单</span>
+                <a href="{{ url_for('orders') }}" class="btn btn-sm btn-outline-primary">查看全部</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>发货单号</th>
+                                <th>发货方</th>
+                                <th>收货方</th>
+                                <th>开单日期</th>
+                                <th>备注</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in recent_orders %}
+                            <tr>
+                                <td><strong style="font-family:var(--font-mono);font-size:12px">{{ order.order_no }}</strong></td>
+                                <td>{{ order.supplier_name or 'N/A' }}</td>
+                                <td>{{ order.customer_name or 'N/A' }}</td>
+                                <td>{{ order.order_date }}</td>
+                                <td class="text-truncate" style="max-width:150px;color:var(--color-text-muted)">{{ order.remark or '-' }}</td>
+                                <td>
+                                    <a href="{{ url_for('order_detail', oid=order.id) }}" class="btn btn-sm btn-outline-secondary" title="查看">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{{ url_for('order_pdf', oid=order.id) }}" class="btn btn-sm btn-outline-danger" title="下载PDF">
+                                        <i class="bi bi-file-pdf"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-5" style="color:var(--color-text-muted)">
+                                    <i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:8px"></i>
+                                    暂无发货单记录，<a href="{{ url_for('order_new') }}">立即创建</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mt-2">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-lightning-charge me-2"></i>快捷操作</div>
+            <div class="card-body">
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="{{ url_for('order_new') }}" class="btn btn-primary">
+                        <i class="bi bi-file-earmark-plus me-1"></i> 新建发货单
+                    </a>
+                    <a href="{{ url_for('products') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-box-seam me-1"></i> 产品管理
+                    </a>
+                    <a href="{{ url_for('companies') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-buildings me-1"></i> 企业档案
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle me-2"></i>系统信息</div>
+            <div class="card-body">
+                <div class="d-flex flex-column gap-2" style="font-size:13px;color:var(--color-text-muted)">
+                    <div><i class="bi bi-database me-2" style="color:var(--color-success)"></i>SQLite 数据库，无需额外安装</div>
+                    <div><i class="bi bi-file-pdf me-2" style="color:var(--color-danger)"></i>ReportLab PDF 生成引擎</div>
+                    <div><i class="bi bi-file-earmark-excel me-2" style="color:var(--color-success)"></i>支持 Excel 批量导入</div>
+                    <div><i class="bi bi-printer me-2" style="color:var(--color-primary)"></i>A4 打印布局</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

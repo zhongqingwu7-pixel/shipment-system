@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}企业发货管理系统{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <div class="wrapper">
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <i class="bi bi-truck"></i> 发货管理系统
+            </div>
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="{{ url_for('index') }}">
+                        <i class="bi bi-grid-1x2"></i> 首页
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.path.startswith('/products') %}active{% endif %}" href="{{ url_for('products') }}">
+                        <i class="bi bi-box-seam"></i> 产品管理
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.path.startswith('/companies') %}active{% endif %}" href="{{ url_for('companies') }}">
+                        <i class="bi bi-buildings"></i> 企业档案
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.path.startswith('/orders/new') %}active{% endif %}" href="{{ url_for('order_new') }}">
+                        <i class="bi bi-file-earmark-plus"></i> 新建发货单
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.path == '/orders' %}active{% endif %}" href="{{ url_for('orders') }}">
+                        <i class="bi bi-clock-history"></i> 历史发货单
+                    </a>
+                </li>
+            </ul>
+            <div class="sidebar-footer">发货管理系统 v1.0</div>
+        </nav>
+
+        <div class="main-content">
+            <div class="topbar">
+                <button class="btn btn-sm btn-outline-secondary" onclick="toggleSidebar()" style="padding:4px 8px;border:none;background:transparent">
+                    <i class="bi bi-list" style="font-size:18px"></i>
+                </button>
+                <span class="topbar-title">{% block page_title %}Dashboard{% endblock %}</span>
+                <span class="topbar-date"><i class="bi bi-calendar3 me-1"></i>{{ now().strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+
+            <div class="content-area">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show">
+                                <i class="bi bi-info-circle me-1"></i> {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('show');
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

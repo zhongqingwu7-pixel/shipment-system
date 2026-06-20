@@ -1,0 +1,314 @@
+{% extends 'base.html' %}
+{% block title %}{% if order %}编辑发货单 #{{ order.order_no }}{% else %}新建发货单{% endif %} - 发货管理系统{% endblock %}
+{% block page_title %}{% if order %}编辑发货单 #{{ order.order_no }}{% else %}新建发货单{% endif %}{% endblock %}
+
+{% block content %}
+<form id="orderForm" onsubmit="return __createOrder(event)">
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-building"></i> 发货方 (供应商)</h5>
+                </div>
+                <div class="card-body">
+                    {% if suppliers %}
+                    <div class="mb-2">
+                        <select class="form-select" name="supplier_id" id="supplierSelect" required>
+                            <option value="">-- 请选择发货方 --</option>
+                            {% for s in suppliers %}
+                            <option value="{{ s.id }}" {% if order and order.supplier_id==s.id %}selected{% endif %}>{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div id="supplierInfo" class="small text-muted mt-2 p-2 bg-light rounded d-none">
+                        <div id="supplierAddress"></div>
+                        <div id="supplierContact"></div>
+                        <div id="supplierPhone"></div>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle"></i> 暂无供应商数据，请先前往 <a href="{{ url_for('companies') }}">企业档案</a> 添加
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="bi bi-building"></i> 收货方 (客户)</h5>
+                </div>
+                <div class="card-body">
+                    {% if customers %}
+                    <div class="mb-2">
+                        <select class="form-select" name="customer_id" id="customerSelect" required>
+                            <option value="">-- 请选择收货方 --</option>
+                            {% for c in customers %}
+                            <option value="{{ c.id }}" {% if order and order.customer_id==c.id %}selected{% endif %}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div id="customerInfo" class="small text-muted mt-2 p-2 bg-light rounded d-none">
+                        <div id="customerAddress"></div>
+                        <div id="customerContact"></div>
+                        <div id="customerPhone"></div>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle"></i> 暂无客户数据，请先前往 <a href="{{ url_for('companies') }}">企业档案</a> 添加
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mt-3">
+        <div class="card-header bg-warning text-dark">
+            <h5 class="mb-0"><i class="bi bi-box-seam"></i> 货品清单</h5>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <div class="row g-2">
+                    <div class="col-md-5">
+                        <input type="text" class="form-control" id="productSearch" placeholder="搜索产品名称/编码..." oninput="__filterProducts()">
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="productSelect">
+                            <option value="">-- 选择产品 --</option>
+                            {% for p in products %}
+                            <option value="{{ p.id }}" data-code="{{ p.code }}" data-name="{{ p.name }}"
+                                    data-spec="{{ p.spec }}" data-unit="{{ p.unit }}" data-price="{{ p.price }}">
+                                [{{ p.code }}] {{ p.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" class="form-control" id="productQty" placeholder="数量" min="0.01" step="0.01" value="1">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-primary w-100" onclick="__addItem()"><i class="bi bi-plus-lg"></i> 添加</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover" id="itemsTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:40px">#</th>
+                            <th>产品编码</th>
+                            <th>产品名称</th>
+                            <th>规格</th>
+                            <th>单位</th>
+                            <th style="width:120px">发货数量</th>
+                            <th>单价</th>
+                            <th>小计</th>
+                            <th style="width:50px">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody">
+                        <tr id="emptyRow">
+                            <td colspan="9" class="text-center py-4 text-muted">
+                                <i class="bi bi-cart-plus display-6 d-block mb-2"></i>
+                                尚未添加货品，请从上方选择产品并点击"添加"
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot class="table-warning">
+                        <tr>
+                            <td colspan="5" class="text-end"><strong>合计:</strong></td>
+                            <td id="totalQty">0</td>
+                            <td></td>
+                            <td id="totalAmount">¥0.00</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mt-3">
+        <div class="card-header bg-secondary text-white">
+            <h5 class="mb-0"><i class="bi bi-gear"></i> 单据信息</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">开单日期 <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" name="order_date" value="{{ order.order_date if order else now().strftime('%Y-%m-%d') }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">制单人</label>
+                    <input type="text" class="form-control" name="creator" list="dlCreator" value="{{ order.creator if order else '管理员' }}" autocomplete="off">
+                    <datalist id="dlCreator"></datalist>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">物流单号</label>
+                    <input type="text" class="form-control" name="tracking_no" list="dlTracking" value="{{ order.tracking_no if order else '' }}" placeholder="可选填写" autocomplete="off">
+                    <datalist id="dlTracking"></datalist>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">备注</label>
+                    <input type="text" class="form-control" name="remark" list="dlOrderRemark" value="{{ order.remark if order else '' }}" placeholder="可选填写备注信息" autocomplete="off">
+                    <datalist id="dlOrderRemark"></datalist>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-grid gap-2 d-md-flex justify-content-md-center mt-4 mb-4">
+        <button type="submit" class="btn btn-primary btn-lg px-5" {% if not suppliers or not customers or not products %}disabled{% endif %}>
+            <i class="bi bi-send-check"></i> {% if order %}更新发货单{% else %}提交发货单{% endif %}
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-lg px-4" onclick="__resetForm()">
+            <i class="bi bi-arrow-counterclockwise"></i> 重置
+        </button>
+    </div>
+</form>
+
+<div class="modal fade" id="qtyModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title">修改发货数量</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="number" class="form-control" id="editQtyInput" min="0.01" step="0.01">
+                <input type="hidden" id="editQtyIndex">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="__confirmQty()">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.onerror = function(msg, url, line) {
+    var x = new XMLHttpRequest();
+    x.open('GET', '/api/log_error?msg=' + encodeURIComponent(msg) + '&line=' + line, true);
+    x.send();
+};
+
+var __orderItems = [
+{% if items %}
+{% for it in items %}
+{product_id:'{{ it.product_id }}',product_code:'{{ it.product_code }}',product_name:'{{ it.product_name }}',product_spec:'{{ it.product_spec }}',product_unit:'{{ it.product_unit }}',quantity:{{ it.quantity }},unit_price:{{ it.unit_price }}},
+{% endfor %}
+{% endif %}
+];
+
+function __loadOrderDls() {
+    fetch('/api/orders/distinct').then(function(r){return r.json()}).then(function(data){
+        var m={'dlCreator':'creator','dlTracking':'tracking_no','dlOrderRemark':'remark'};
+        for(var id in m){var dl=document.getElementById(id);if(!dl)continue;
+        (data[m[id]]||[]).forEach(function(v){var o=document.createElement('option');o.value=v;dl.appendChild(o)})}
+    }).catch(function(){});
+}
+
+function __filterProducts(){
+    var k=document.getElementById('productSearch').value.toLowerCase(),s=document.getElementById('productSelect');
+    for(var i=0;i<s.options.length;i++){var o=s.options[i];if(!o.value)continue;o.hidden=o.text.toLowerCase().indexOf(k)===-1}
+}
+
+function __addItem(){
+    var s=document.getElementById('productSelect'),q=document.getElementById('productQty'),pid=s.value,qt=parseFloat(q.value)||1;
+    if(!pid){showToast('warning','请先选择产品');return}
+    if(qt<=0){showToast('warning','发货数量必须大于0');return}
+    var o=s.options[s.selectedIndex],code=o.getAttribute('data-code')||'',name=o.getAttribute('data-name')||'';
+    var spec=o.getAttribute('data-spec')||'',unit=o.getAttribute('data-unit')||'个',price=parseFloat(o.getAttribute('data-price'))||0;
+    var idx=-1;for(var i=0;i<__orderItems.length;i++){if(__orderItems[i].product_id==pid){idx=i;break}}
+    if(idx>=0){__orderItems[idx].quantity+=qt}else{__orderItems.push({product_id:pid,product_code:code,product_name:name,product_spec:spec,product_unit:unit,quantity:qt,unit_price:price})}
+    s.value='';q.value='1';__renderItems()
+}
+
+function __removeItem(idx){__orderItems.splice(idx,1);__renderItems()}
+
+function __editQty(idx){
+    document.getElementById('editQtyIndex').value=idx;document.getElementById('editQtyInput').value=__orderItems[idx].quantity;
+    new bootstrap.Modal(document.getElementById('qtyModal')).show()
+}
+
+function __confirmQty(){
+    var idx=parseInt(document.getElementById('editQtyIndex').value),qt=parseFloat(document.getElementById('editQtyInput').value);
+    if(qt>0){__orderItems[idx].quantity=qt;__renderItems()}
+    bootstrap.Modal.getInstance(document.getElementById('qtyModal')).hide()
+}
+
+function __renderItems(){
+    var tbody=document.getElementById('itemsBody');
+    if(!tbody)return;
+    var tq=0,ta=0,html='';
+    for(var i=0;i<__orderItems.length;i++){
+        var it=__orderItems[i],sub=it.quantity*it.unit_price;tq+=it.quantity;ta+=sub;
+        html+='<tr><td>'+(i+1)+'</td><td>'+(it.product_code||'')+'</td><td><strong>'+(it.product_name||'')+'</strong></td><td>'+(it.product_spec||'-')+'</td><td>'+(it.product_unit||'')+'</td><td><a href="#" onclick="event.preventDefault();__editQty('+i+')">'+it.quantity.toFixed(2)+'</a></td><td>¥'+it.unit_price.toFixed(2)+'</td><td>¥'+sub.toFixed(2)+'</td><td><button type="button" class="btn btn-sm btn-outline-danger" onclick="__removeItem('+i+')"><i class="bi bi-x-lg"></i></button></td></tr>'
+    }
+    tbody.innerHTML=html||'<tr id="emptyRow"><td colspan="9" class="text-center py-4 text-muted"><i class="bi bi-cart-plus display-6 d-block mb-2"></i>尚未添加货品，请从上方选择产品并点击"添加"</td></tr>'
+    document.getElementById('totalQty').textContent=tq.toFixed(2);document.getElementById('totalAmount').textContent='¥'+ta.toFixed(2)
+}
+
+function __createOrder(ev){
+    ev.preventDefault();
+    if(__orderItems.length===0){showToast('warning','请至少添加一种产品');return false}
+    var fd=new FormData(document.getElementById('orderForm'));fd.append('items',JSON.stringify(__orderItems));
+    var btn=document.getElementById('orderForm').querySelector('button[type="submit"]');btn.disabled=true;btn.innerHTML='保存中...';
+    var isEdit = {% if order %}true{% else %}false{% endif %};
+    {% if order %}
+    var url = '/orders/{{ order.id }}/update';
+    {% else %}
+    var url = '{{ url_for("order_create") }}';
+    {% endif %}
+    fetch(url,{method:'POST',body:fd})
+    .then(function(r){return r.json()}).then(function(d){
+        btn.disabled=false;btn.innerHTML=isEdit ? '<i class=\"bi bi-send-check\"></i> 更新发货单' : '<i class=\"bi bi-send-check\"></i> 提交发货单';
+        if(d.success){
+            showToast('success', d.message);
+            setTimeout(function(){window.location.href='/orders/'+d.order_id},800)
+        } else {
+            showToast('danger', d.message);
+            btn.disabled=false;
+        }
+    }).catch(function(){
+        btn.disabled=false;
+        btn.innerHTML=isEdit ? '<i class=\"bi bi-send-check\"></i> 更新发货单' : '<i class=\"bi bi-send-check\"></i> 提交发货单';
+        showToast('danger','提交失败')
+    });
+    return false
+}
+
+function __resetForm(){
+    if(__orderItems.length>0&&!confirm('确定要重置吗？'))return;
+    __orderItems=[];__renderItems();document.getElementById('orderForm').reset()
+}
+
+document.addEventListener('DOMContentLoaded',function(){
+    __loadOrderDls();
+    if(__orderItems.length>0)__renderItems();
+    var q=document.getElementById('productQty');if(q)q.addEventListener('keydown',function(e){if(e.key==='Enter')__addItem()});
+    var ps=document.getElementById('productSelect');if(ps)ps.addEventListener('change',function(){document.getElementById('productQty').focus()});
+    {% if order %}
+    var selS=document.getElementById('supplierSelect');if(selS&&selS.value){var e=new Event('change');selS.dispatchEvent(e)}
+    var selC=document.getElementById('customerSelect');if(selC&&selC.value){var e2=new Event('change');selC.dispatchEvent(e2)}
+    {% endif %}
+    ['supplierSelect','customerSelect'].forEach(function(id){
+        var el=document.getElementById(id);if(!el)return;
+        el.addEventListener('change',function(){
+            var v=this.value,info=document.getElementById(id.replace('Select','Info'));if(!v||!info){if(info)info.classList.add('d-none');return}
+            fetch('/companies/detail/'+v).then(function(r){return r.json()}).then(function(d){
+                if(!d.id)return;
+                var a=document.getElementById(id.replace('Select','Address')),c=document.getElementById(id.replace('Select','Contact')),p=document.getElementById(id.replace('Select','Phone'));
+                if(a)a.textContent='地址: '+(d.address||'未填');if(c)c.textContent='联系人: '+(d.contact||'未填');if(p)p.textContent='电话: '+(d.phone||'未填');
+                info.classList.remove('d-none')
+            })
+        })
+    })
+});
+</script>
+{% endblock %}
